@@ -8,5 +8,5 @@ $sources = Get-ChildItem (Join-Path $PSScriptRoot 'src') -Filter *.cs | ForEach-
 $icon = "/win32icon:$(Join-Path $PSScriptRoot 'ThumbKey.ico')"
 $meta = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\UnionMetadata\10.*\Windows.winmd" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
 if(!$meta){throw 'Windows 10 or 11 SDK metadata required.'}
-& $compiler /r:System.Runtime.WindowsRuntime.dll /r:System.Runtime.InteropServices.WindowsRuntime.dll /r:System.Runtime.dll "/r:$meta" /nologo /target:winexe /platform:x64 /optimize+ /warnaserror+ /langversion:5 "/out:$exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll $icon $sources
+& $compiler /r:System.Runtime.WindowsRuntime.dll /r:System.Runtime.InteropServices.WindowsRuntime.dll /r:System.Runtime.dll "/r:$meta" /nologo /target:winexe /platform:x64 /optimize+ /warnaserror+ /langversion:5 "/out:$exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll $icon $sources
 if ($LASTEXITCODE -ne 0) { throw 'ThumbKey build failed.' }

@@ -35,7 +35,15 @@ Name: "{userprograms}\ThumbKey"; Filename: "{app}\ThumbKey.exe"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "ThumbKey"; ValueData: """{app}\ThumbKey.exe"" --startup"; Tasks: startup
 [Run]
 Filename: "{app}\ThumbKey.exe"; Description: "Start ThumbKey"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\ThumbKey.exe"; Flags: nowait runhidden; Check: IsUpdateLaunch
 [Code]
+function IsUpdateLaunch(): Boolean;
+var I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/THUMBKEYUPDATE') = 0 then Result := True;
+end;
 procedure CloseRunningCopy();
 var
   ResultCode: Integer;

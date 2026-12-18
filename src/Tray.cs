@@ -75,6 +75,13 @@ internal sealed class Tray : ApplicationContext {
         }
         full.Items.Add(appearance);
         full.Items.Add(new ToolStripSeparator());
+        var update = new ToolStripMenuItem("Check for updates…");
+        full.Items.Add(update);
+        update.Click += async delegate {
+            update.Enabled = false;
+            try { await Updater.Check(theme); }
+            finally { update.Enabled = true; }
+        };
         full.Items.Add("About ThumbKey", null, delegate {
             using(var dialog = new AboutDialog(theme)) dialog.ShowDialog();
         });

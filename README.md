@@ -10,6 +10,7 @@ Use one button mapper at a time. While logioptionsplus_agent.exe runs, ThumbKey 
 
 - The tray dot is teal when connected, amber while waiting or on error, and grey when paused. Hover for details. Left-click for quick controls.
 - Right-click for the press count, shortcut, theme, sign-in option and Exit.
+- **Check for updates** uses GitHub CLI to access the private repository. Install and sign in to GitHub CLI with an account that can read the repository. Checks happen only when requested. Installed copies offer to download and install a newer version after confirmation and checksum verification. Portable copies offer the release page.
 - Choose **Change shortcut**, press a key or chord, then click Save. Press Escape to cancel. Existing global shortcuts may respond during capture.
 - Reconnect opens the mouse again. ThumbKey watches the Bluetooth link for power cycles, checks the button mapping periodically and retries after communication errors.
 - Pause or exit to release the thumb button to its default behaviour. If the process is killed, power-cycle the mouse to clear temporary diversion.

@@ -3,8 +3,8 @@ using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
-[assembly: AssemblyVersion("0.1.4.0")]
-[assembly: AssemblyInformationalVersion("0.1.4")]
+[assembly: AssemblyVersion("0.1.5.0")]
+[assembly: AssemblyInformationalVersion("0.1.5")]
 [assembly: AssemblyProduct("ThumbKey")]
 [assembly: AssemblyTitle("ThumbKey")]
 namespace ThumbKey {
