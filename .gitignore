@@ -1,0 +1,36 @@
+# Local builds, packages and debugging output
+/dist/
+/bin/
+/obj/
+*.exe
+*.dll
+*.pdb
+*.zip
+*.dmp
+*.log
+*.tmp
+
+# Local settings, captures and diagnostic output
+*.settings.json
+*.local
+*.user
+*.suo
+*.reg
+*.etl
+*.pcap*
+/status.txt
+/.vs/
+/.vscode/
+/.idea/
+Thumbs.db
+Desktop.ini
+
+# Credentials and private keys
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.kdbx
+*.secrets.json
