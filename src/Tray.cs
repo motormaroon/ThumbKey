@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -9,9 +10,8 @@ namespace ThumbKey {
 internal sealed class Tray : ApplicationContext {
     readonly Controller controller;
     readonly NotifyIcon icon;
-    readonly Icon picture;
     Icon statusPicture;
-    int displayedState = -1;
+    int displayedKey = -1;
     readonly ContextMenuStrip quick = new ContextMenuStrip();
     readonly ContextMenuStrip full = new ContextMenuStrip();
     readonly Timer timer = new Timer();
@@ -88,13 +88,14 @@ internal sealed class Tray : ApplicationContext {
         full.Items.Add("Exit", null, delegate { ExitThread(); });
         quick.Opening += delegate { RefreshState(); };
         full.Opening += delegate { RefreshState(); RefreshStartup(); };
-        picture = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        icon = new NotifyIcon { Icon = picture, Text = "ThumbKey", ContextMenuStrip = full, Visible = true };
+        icon = new NotifyIcon { Text = "ThumbKey", ContextMenuStrip = full };
         icon.MouseClick += delegate(object sender, MouseEventArgs e) {
             if(e.Button == MouseButtons.Left) quick.Show(Cursor.Position);
         };
         ApplyTheme();
         RefreshState();
+        icon.Visible = true;
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         timer.Interval = 1000;
         timer.Tick += delegate { if(full.Visible || quick.Visible) RefreshState(); else RefreshTip(); };
         timer.Start();
@@ -128,20 +129,13 @@ internal sealed class Tray : ApplicationContext {
         if(icon.Text != tip) icon.Text = tip;
     }
     void UpdateStatusIcon(int state) {
-        if(displayedState == state || picture == null) return;
-        var size = SystemInformation.SmallIconSize;
-        using(var bitmap = new Bitmap(size.Width, size.Height))
-        using(var graphics = Graphics.FromImage(bitmap)) {
-            graphics.DrawIcon(picture, new Rectangle(Point.Empty, size));
-            graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            float diameter = Math.Max(7f, size.Width * 0.43f);
-            float x = size.Width - diameter;
-            float y = size.Height - diameter;
-            graphics.FillEllipse(Brushes.Black, x, y, diameter, diameter);
-            Color color = state == 2 ? Color.FromArgb(64, 231, 195)
-                : state == 1 ? Color.FromArgb(255, 193, 84) : Color.FromArgb(199, 209, 214);
-            using(var brush = new SolidBrush(color))
-                graphics.FillEllipse(brush, x + 1, y + 1, diameter - 2, diameter - 2);
+        var iconSize = SystemInformation.SmallIconSize;
+        int s = Math.Max(16, Math.Min(iconSize.Width, iconSize.Height));
+        bool highContrast = SystemInformation.HighContrast;
+        bool light = !highContrast && MenuTheme.IsSystemLight();
+        int key = (s << 4) | ((highContrast ? 1 : 0) << 3) | ((light ? 1 : 0) << 2) | (state & 3);
+        if(displayedKey == key) return;
+        using(var bitmap = RenderTrayIcon(s, state, light, highContrast)) {
             IntPtr handle = bitmap.GetHicon();
             try {
                 using(var borrowed = Icon.FromHandle(handle)) {
@@ -149,9 +143,92 @@ internal sealed class Tray : ApplicationContext {
                     icon.Icon = replacement;
                     if(statusPicture != null) statusPicture.Dispose();
                     statusPicture = replacement;
-                    displayedState = state;
+                    displayedKey = key;
                 }
             } finally { DestroyIcon(handle); }
+        }
+    }
+    static Bitmap RenderTrayIcon(int size, int state, bool light, bool highContrast) {
+        Color bodyColor, accentColor;
+        if(highContrast) {
+            bodyColor = state == 0 ? SystemColors.GrayText : SystemColors.WindowText;
+            accentColor = state == 0 ? SystemColors.GrayText : SystemColors.Highlight;
+        } else if(light) {
+            bodyColor = state == 0 ? Color.FromArgb(175, 58, 72, 88) : Color.FromArgb(255, 24, 37, 55);
+            accentColor = state == 2 ? Color.FromArgb(255, 10, 166, 150)
+                : state == 1 ? Color.FromArgb(255, 217, 130, 0) : Color.FromArgb(255, 134, 146, 158);
+        } else {
+            bodyColor = state == 0 ? Color.FromArgb(165, 208, 220, 230) : Color.FromArgb(255, 240, 246, 250);
+            accentColor = state == 2 ? Color.FromArgb(255, 56, 224, 198)
+                : state == 1 ? Color.FromArgb(255, 255, 196, 77) : Color.FromArgb(255, 142, 156, 168);
+        }
+
+        var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        using(var g = Graphics.FromImage(bitmap)) {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+            float sf = size;
+            int splitW = size <= 22 ? 1 : 2;
+            int wheelW = size <= 22 ? 3 : 4;
+            int divH = size <= 22 ? 1 : 2;
+
+            int margin = Math.Max(1, (int)Math.Round(sf * 0.06f));
+            int my = margin;
+            int mw = (int)Math.Round(sf * 0.60f);
+            if((mw & 1) != (splitW & 1)) mw++;
+            int mx = size - mw - margin;
+            int mh = size - 2 * my;
+
+            using(var mouse = CreateCapsule(mx, my, mw, mh))
+            using(var bodyBrush = new SolidBrush(bodyColor))
+                g.FillPath(bodyBrush, mouse);
+
+            g.CompositingMode = CompositingMode.SourceCopy;
+            int splitX = mx + (mw - splitW) / 2;
+            int hy = my + (int)Math.Round(mh * 0.42f);
+
+            g.SmoothingMode = SmoothingMode.None;
+            g.FillRectangle(Brushes.Transparent, splitX, my, splitW, hy - my);
+            g.FillRectangle(Brushes.Transparent, mx, hy, mw, divH);
+
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int wx = mx + (mw - wheelW) / 2;
+            int wy = my + (int)Math.Round(mh * 0.14f);
+            int wh = Math.Max(3, (int)Math.Round(mh * 0.24f));
+            using(var wheel = CreateCapsule(wx, wy, wheelW, wh))
+                g.FillPath(Brushes.Transparent, wheel);
+
+            float gap = size <= 18 ? 1.25f : size <= 26 ? 1.6f : 2.1f;
+            int bw = (int)Math.Round(sf * 0.34f);
+            int bh = (int)Math.Round(sf * 0.48f);
+            int bx = (int)Math.Round(sf * 0.04f);
+            int by = my + (int)Math.Round(mh * 0.38f);
+            g.FillEllipse(Brushes.Transparent, bx - gap, by - gap, bw + 2f * gap, bh + 2f * gap);
+
+            g.CompositingMode = CompositingMode.SourceOver;
+            using(var accentBrush = new SolidBrush(accentColor))
+                g.FillEllipse(accentBrush, bx, by, bw, bh);
+        }
+        return bitmap;
+    }
+    static GraphicsPath CreateCapsule(float x, float y, float w, float h) {
+        var path = new GraphicsPath();
+        if(h >= w) {
+            path.AddArc(x, y, w, w, 180, 180);
+            path.AddArc(x, y + h - w, w, w, 0, 180);
+        } else {
+            path.AddArc(x, y, h, h, 90, 180);
+            path.AddArc(x + w - h, y, h, h, 270, 180);
+        }
+        path.CloseFigure();
+        return path;
+    }
+    void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e) {
+        if(closed) return;
+        if(e.Category == UserPreferenceCategory.General || e.Category == UserPreferenceCategory.Color) {
+            if(theme == 0) ApplyTheme();
+            RefreshTip();
         }
     }
     [DllImport("user32.dll")]
@@ -171,13 +248,13 @@ internal sealed class Tray : ApplicationContext {
     protected override void ExitThreadCore() {
         if(!closed) {
             closed = true;
+            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             timer.Dispose();
             icon.Visible = false;
             icon.Dispose();
             quick.Dispose();
             full.Dispose();
             if(statusPicture != null) statusPicture.Dispose();
-            if(picture != null) picture.Dispose();
         }
         base.ExitThreadCore();
     }

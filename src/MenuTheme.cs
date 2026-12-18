@@ -6,14 +6,14 @@ using Microsoft.Win32;
 namespace ThumbKey {
 internal static class MenuTheme {
     static readonly Font MenuFont = new Font("Segoe UI", 10f, FontStyle.Regular, GraphicsUnit.Point);
+    internal static bool IsSystemLight() {
+        try {
+            using(var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                return k != null && k.GetValue("SystemUsesLightTheme") is int && (int)k.GetValue("SystemUsesLightTheme") != 0;
+        } catch { return false; }
+    }
     internal static void Apply(ContextMenuStrip menu, int choice) {
-        bool light = choice == 1;
-        if(choice == 0) {
-            try {
-                using(var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
-                    light = k != null && k.GetValue("SystemUsesLightTheme") is int && (int)k.GetValue("SystemUsesLightTheme") != 0;
-            } catch { }
-        }
+        bool light = choice == 1 || (choice == 0 && IsSystemLight());
         var renderer = SystemInformation.HighContrast ? (ToolStripRenderer)new ToolStripSystemRenderer() : new MenuRenderer(light);
         ApplyLayout(menu, renderer);
     }
